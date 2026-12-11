@@ -1,3 +1,7 @@
+v0.2.5 (unreleased)
+======
++ fix: float INFO values that are missing (`.`) in the source were encoded as 0; they are now stored as missing
+
 v0.2.4
 ======
 + bump rust-htslib (#55)
