@@ -15,6 +15,7 @@ pub fn annotate_main(
     opath: &str,
     include_expr: Option<&str>,
     epaths: Vec<&str>,
+    skip_missing: bool,
 ) -> Result<(), Box<dyn Error>> {
     let mut ipath = vpath;
     if ipath == "-" || ipath == "stdin" {
@@ -34,7 +35,7 @@ pub fn annotate_main(
             e
         })
         .collect();
-    EchtVars::add_cmd_header(&mut header, ipath, opath, &include_expr, epaths);
+    EchtVars::add_cmd_header(&mut header, ipath, opath, &include_expr, epaths, skip_missing);
 
     let parser = fasteval::Parser::new();
     let mut slab = fasteval::Slab::new();
@@ -159,6 +160,9 @@ pub fn annotate_main(
         for e in echts.iter() {
             for fld in &e.fields {
                 let v = e.evalues[fld.values_i];
+                if skip_missing && v.is_missing(fld) {
+                    continue;
+                }
 
                 match v {
                     Value::Int(i) => match fld.ftype {

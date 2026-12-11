@@ -135,6 +135,9 @@ as not to collide with fields already in the query VCF.
 
 The above file will extract 5 fields, but the user can chooose as many as they like when encoding.
 All fields in an `echtvar` file will be added (with the given alias) to any VCF it is used to annotate.
+By default, fields are added even when their value is missing (using `missing_value`/`missing_string`).
+Use `echtvar anno --skip-missing ...` to omit such fields instead, i.e. when the variant is not present in the echtvar file
+or the field was missing for that variant in the source VCF. Expressions given with `-i` still see the missing values.
 
 </details>
 

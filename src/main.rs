@@ -25,6 +25,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             (about: "annotate a VCF/BCF with one or more echtvar files")
             (@arg echtvar: -e + takes_value number_of_values(1) ... "echtvar files to annotate with. can be specified many times")
             (@arg include: -i  +takes_value number_of_values(1) "expression that determines which variants to keep in output")
+            (@arg skip_missing: --("skip-missing") "do not add INFO fields whose value is missing (variant not found in the echtvar file or field missing in the source)")
             (@arg INPUT_VCF: +required "input vcf or bcf")
             (@arg OUTPUT_VCF: +required "path to bcf/vcf.gz output file (determined by extension)")
         )
@@ -46,6 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             matches.value_of("OUTPUT_VCF").unwrap(),
             expr,
             echt_files,
+            matches.is_present("skip_missing"),
         )?;
     } else {
         app.print_help().ok();
