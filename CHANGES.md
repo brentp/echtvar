@@ -1,3 +1,7 @@
+v0.2.5 (unreleased)
+======
++ add `anno --skip-missing` to omit INFO fields whose value is missing
+
 v0.2.4
 ======
 + bump rust-htslib (#55)
