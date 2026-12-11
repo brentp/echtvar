@@ -1,7 +1,7 @@
 use bincode::Options;
 use echtvar_lib::{echtvar::bstrip_chr, fields, kmer16, var32, zigzag};
 use rust_htslib::bcf::header::{HeaderRecord, TagLength, TagType};
-use rust_htslib::bcf::record::{Buffer, Numeric, Record};
+use rust_htslib::bcf::record::{Buffer, Record};
 use rust_htslib::bcf::{Read as BCFRead, Reader};
 use stream_vbyte::encode::encode;
 #[cfg(target_arch = "x86_64")]
@@ -29,12 +29,16 @@ fn get_int_field<'a, B: BorrowMut<Buffer> + Borrow<Buffer> + 'a>(
     rec: &Record,
     field: &[u8],
     buffer: B,
-) -> Option<i32> {
-    // None if the field is absent from the record.
-    rec.info_shared_buffer(field, buffer)
+    default: i32,
+) -> i32 {
+    return match rec
+        .info_shared_buffer(field, buffer)
         .integer()
-        .unwrap_or(None)
-        .map(|v| v[0])
+        .unwrap_or(None) // this becomes default below.
+    {
+        Some(v) => v[0],
+        None => default,
+    };
 }
 
 #[inline]
@@ -42,40 +46,16 @@ fn get_float_field<'a, B: BorrowMut<Buffer> + Borrow<Buffer> + 'a>(
     rec: &Record,
     field: &[u8],
     buffer: B,
-) -> Option<f32> {
-    // None if the field is absent from the record.
-    rec.info_shared_buffer(field, buffer)
+    default: f32,
+) -> f32 {
+    return match rec
+        .info_shared_buffer(field, buffer)
         .float()
-        .unwrap_or(None)
-        .map(|v| v[0])
-}
-
-/// warn (once per field) that a value present in the source can not be told apart from a missing one.
-fn warn_collision(
-    fld: &fields::Field,
-    val: &str,
-    equals_missing: bool,
-    rec: &Record,
-    header: &rust_htslib::bcf::header::HeaderView,
-) {
-    let chrom = header
-        .rid2name(rec.rid().unwrap())
-        .map(|n| String::from_utf8_lossy(n).to_string())
-        .unwrap_or_default();
-    eprintln!(
-        "[echtvar] warning! field {} has value {} at {}:{} which will be indistinguishable from missing (missing_value: {}).",
-        fld.field,
-        val,
-        chrom,
-        rec.pos() + 1,
-        fld.missing_value
-    );
-    if equals_missing {
-        eprintln!("\tthe value equals missing_value. set a missing_value that can not occur in the data, e.g. -2147483648 for integers or 2139095041 (NaN) for floats.");
-    }
-    if val.starts_with('-') && !fld.zigzag {
-        eprintln!("\tthe field has negative values. set \"zigzag\": true for it in the config.");
-    }
+        .unwrap_or(None) // this becomes default below.
+    {
+        Some(v) => v[0],
+        None => default,
+    };
 }
 
 #[inline]
@@ -328,8 +308,6 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
     let mut n_vars = 0u64;
 
     let mut values_vv: Vec<Vec<u32>> = fields.iter().map(|_| Vec::new()).collect();
-    // per field: number of values present in the source that were stored as missing.
-    let mut collisions: Vec<u64> = vec![0; fields.len()];
 
     for (i, vpath) in vpaths.iter().enumerate() {
         if i > 0 {
@@ -403,36 +381,30 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
 
             for (i, fld) in fields.iter().enumerate() {
                 // NOTE that internally, we always use u32::MAX as missing and then replace this with `missing_value` when annotating.
-                // A value that is present in the source VCF but still ends up as u32::MAX can not be
-                // distinguished from a missing one, so we count (and warn about) those collisions.
                 let v = match fld.ftype {
                     fields::FieldType::Integer => {
-                        let present = get_int_field(&rec, fld.field.as_bytes(), &mut buffer);
-                        let val = present.unwrap_or(fld.missing_value);
-                        let equals_missing = val == fld.missing_value;
-                        let enc = if equals_missing {
+                        let val = get_int_field(
+                            &rec,
+                            fld.field.as_bytes(),
+                            &mut buffer,
+                            fld.missing_value,
+                        );
+                        if val == fld.missing_value {
                             u32::MAX
                         } else if fld.zigzag {
                             zigzag::encode(val)
                         } else {
                             val as u32
-                        };
-                        if let Some(pv) = present {
-                            if enc == u32::MAX && !pv.is_missing() {
-                                if collisions[i] == 0 {
-                                    warn_collision(fld, &pv.to_string(), equals_missing, &rec, &header);
-                                }
-                                collisions[i] += 1;
-                            }
                         }
-                        enc
                     }
                     fields::FieldType::Float => {
-                        let present = get_float_field(&rec, fld.field.as_bytes(), &mut buffer);
-                        let val = present.unwrap_or(fld.missing_value as f32);
-                        let equals_missing =
-                            (val - fld.missing_value as f32).abs() <= f32::EPSILON;
-                        let enc = if equals_missing {
+                        let val = get_float_field(
+                            &rec,
+                            fld.field.as_bytes(),
+                            &mut buffer,
+                            fld.missing_value as f32,
+                        );
+                        if (val - fld.missing_value as f32).abs() <= f32::EPSILON {
                             u32::MAX
                         } else {
                             let v = (val * fld.multiplier as f32) as i32;
@@ -441,16 +413,7 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
                             } else {
                                 v as u32
                             }
-                        };
-                        if let Some(pv) = present {
-                            if enc == u32::MAX && !pv.is_missing() {
-                                if collisions[i] == 0 {
-                                    warn_collision(fld, &pv.to_string(), equals_missing, &rec, &header);
-                                }
-                                collisions[i] += 1;
-                            }
                         }
-                        enc
                     }
                     fields::FieldType::Categorical => {
                         let val = get_string_field(
@@ -572,14 +535,6 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
     }
 
     zipf.finish().expect("error closing zip file");
-    for (fld, n) in fields.iter().zip(collisions.iter()) {
-        if *n > 0 {
-            eprintln!(
-                "[echtvar] warning! {} value(s) of field {} are stored as missing although they were present in the source. see warning above.",
-                n, fld.field
-            );
-        }
-    }
     let pct = 100.0 * (n_long_vars as f64) / (n_vars as f64);
     eprintln!(
         "[echtvar] wrote {n_vars} total variants and {n_long_vars} long variants ({pct:.2}%)"
