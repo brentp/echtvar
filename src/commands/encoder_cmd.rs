@@ -404,7 +404,9 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
                             &mut buffer,
                             fld.missing_value as f32,
                         );
-                        if (val - fld.missing_value as f32).abs() <= f32::EPSILON {
+                        // NaN covers the VCF missing value ('.'); it can't be stored as an integer
+                        // (it would become 0), so it is stored as missing.
+                        if val.is_nan() || (val - fld.missing_value as f32).abs() <= f32::EPSILON {
                             u32::MAX
                         } else {
                             let v = (val * fld.multiplier as f32) as i32;
