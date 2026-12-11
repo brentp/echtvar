@@ -36,6 +36,23 @@ impl Value {
             Value::Float(f) => f as f64,
         }
     }
+
+    /// true if this value is the configured missing value for `fld`. This is the case
+    /// both when the variant was not found in the echtvar file and when the field
+    /// was missing for the variant in the source VCF (the encoder stores both identically).
+    #[inline]
+    pub fn is_missing(self, fld: &fields::Field) -> bool {
+        match self {
+            Value::Int(i) => i == fld.missing_value,
+            Value::Float(f) => {
+                if fld.missing_value == 0x7F800001 {
+                    f.to_bits() == 0x7F800001
+                } else {
+                    f == fld.missing_value as f32
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -222,10 +239,12 @@ impl EchtVars {
         opath: &str,
         include_expr: &Option<&str>,
         epaths: Vec<&str>,
+        skip_missing: bool,
     ) {
         header.push_record(
             format!(
-                "##echtvar_annoCommand=anno -i {:?} {} {} -e {:?}",
+                "##echtvar_annoCommand=anno{} -i {:?} {} {} -e {:?}",
+                if skip_missing { " --skip-missing" } else { "" },
                 include_expr,
                 vpath,
                 opath,
@@ -432,6 +451,20 @@ impl EchtVars {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_value_is_missing() {
+        let mut f = fields::Field::default();
+        f.missing_value = -1;
+        assert!(Value::Int(-1).is_missing(&f));
+        assert!(!Value::Int(0).is_missing(&f));
+        assert!(Value::Float(-1.0).is_missing(&f));
+        assert!(!Value::Float(0.25).is_missing(&f));
+
+        f.missing_value = 0x7F800001;
+        assert!(Value::Float(Ieee754::from_bits(0x7F800001)).is_missing(&f));
+        assert!(!Value::Float(0.25).is_missing(&f));
+    }
     //#[test]
     #[allow(dead_code)]
     fn test_read() {
