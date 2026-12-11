@@ -1,5 +1,5 @@
 [toolchain]
 # Nightly needed for portable simd feature
 components = ["rustfmt", "clippy"]
-channel = "nightly-2025-03-20"
+channel = "nightly-2025-08-01"
 
