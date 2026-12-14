@@ -16,9 +16,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-    - name: Build
-      run: cargo build --target x86_64-unknown-linux-gnu --verbose
-    - name: Run tests
-      run: cargo test --target x86_64-unknown-linux-gnu --verbose
-    - name: Run tests (simd)
+    - name: Build & test (stable, scalar)
+      run: |
+        rustup toolchain install stable --target x86_64-unknown-linux-gnu
+        cargo +stable test --target x86_64-unknown-linux-gnu --verbose
+    - name: Run tests (nightly, simd)
       run: cargo test --target x86_64-unknown-linux-gnu --features simd --verbose
