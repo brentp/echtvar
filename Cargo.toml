@@ -34,9 +34,11 @@ json5 = "0.4.1"
 
 ieee754 = "0.2"
 
-# x86 SIMD (Ssse3 decode, Sse41 encode) enabled only on x86_64; other arches use Scalar
-[target.'cfg(target_arch = "x86_64")'.dependencies]
-stream-vbyte = { version = "0.4.1", features = ["x86_ssse3", "x86_sse41"] }
+# x86 SIMD (Ssse3 decode, Sse41 encode) needs nightly (portable_simd) and x86_64:
+# build with `--features simd` for that. Without it the Scalar codec is used, which builds
+# on stable and on any architecture (e.g. when echtvar_lib is used as a library).
+[features]
+simd = ["stream-vbyte/x86_ssse3", "stream-vbyte/x86_sse41"]
 
 [profile.release]
 lto = "fat"

@@ -20,3 +20,5 @@ jobs:
       run: cargo build --target x86_64-unknown-linux-gnu --verbose
     - name: Run tests
       run: cargo test --target x86_64-unknown-linux-gnu --verbose
+    - name: Run tests (simd)
+      run: cargo test --target x86_64-unknown-linux-gnu --features simd --verbose

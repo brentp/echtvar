@@ -35,7 +35,7 @@ gnomAD version 3.1.2 are [here](https://github.com/brentp/echtvar/release)
 Rust users can build on linux with:
 
 ```
-cargo build --release --target x86_64-unknown-linux-gnu
+cargo build --release --target x86_64-unknown-linux-gnu --features simd # simd: x86_64 + nightly only
 ```
 
 </details>

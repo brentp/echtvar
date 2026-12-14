@@ -11,14 +11,14 @@ use byteorder::{LittleEndian, ReadBytesExt};
 use std::io::BufReader;
 
 use stream_vbyte::decode::decode;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", feature = "simd"))]
 use stream_vbyte::x86::Ssse3;
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(all(target_arch = "x86_64", feature = "simd")))]
 use stream_vbyte::scalar::Scalar;
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", feature = "simd"))]
 type StreamVbyteDecoder = Ssse3;
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(all(target_arch = "x86_64", feature = "simd")))]
 type StreamVbyteDecoder = Scalar;
 
 use ieee754::Ieee754;

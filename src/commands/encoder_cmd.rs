@@ -4,14 +4,14 @@ use rust_htslib::bcf::header::{HeaderRecord, TagLength, TagType};
 use rust_htslib::bcf::record::{Buffer, Record};
 use rust_htslib::bcf::{Read as BCFRead, Reader};
 use stream_vbyte::encode::encode;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", feature = "simd"))]
 use stream_vbyte::x86::Sse41;
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(all(target_arch = "x86_64", feature = "simd")))]
 use stream_vbyte::scalar::Scalar;
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", feature = "simd"))]
 type StreamVbyteEncoder = Sse41;
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(all(target_arch = "x86_64", feature = "simd")))]
 type StreamVbyteEncoder = Scalar;
 
 use std::borrow::{Borrow, BorrowMut};

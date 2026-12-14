@@ -22,8 +22,10 @@ jobs:
         include:
           - target: x86_64-unknown-linux-musl
             image: x86_64-musl
+            features: --features simd
           - target: aarch64-unknown-linux-musl
             image: aarch64-musl
+            features: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +35,7 @@ jobs:
             -v "$PWD:/home/rust/src" \
             -w /home/rust/src \
             messense/rust-musl-cross:${{ matrix.image }} \
-            sh -lc 'rustup target add ${{ matrix.target }} && cargo build --target ${{ matrix.target }} --release'
+            sh -lc 'rustup target add ${{ matrix.target }} && cargo build --target ${{ matrix.target }} --release ${{ matrix.features }}'
 
       - name: Package binary
         run: |
