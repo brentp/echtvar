@@ -230,6 +230,7 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
     vcf.set_threads(2).ok();
     let header = vcf.header().clone();
     let mut buffer = Buffer::new();
+    let mut string_buffer = Buffer::new();
     // hashmap of hashmaps e.g. {'alias': {'A': 0, 'B': 1}, 'othercol': {'PASS': 0, 'FAIL': 1}}
     let mut lookups = HashMap::new();
 
@@ -421,7 +422,7 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
                         let val = get_string_field(
                             &rec,
                             fld.field.as_bytes(),
-                            &mut buffer,
+                            &mut string_buffer,
                             &fld.missing_string,
                             lookups.get_mut(&fld.alias).unwrap(),
                         );
