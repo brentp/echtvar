@@ -230,6 +230,7 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
     vcf.set_threads(2).ok();
     let header = vcf.header().clone();
     let mut buffer = Buffer::new();
+    let mut string_buffer = Buffer::new();
     // hashmap of hashmaps e.g. {'alias': {'A': 0, 'B': 1}, 'othercol': {'PASS': 0, 'FAIL': 1}}
     let mut lookups = HashMap::new();
 
@@ -421,7 +422,7 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
                         let val = get_string_field(
                             &rec,
                             fld.field.as_bytes(),
-                            &mut buffer,
+                            &mut string_buffer,
                             &fld.missing_string,
                             lookups.get_mut(&fld.alias).unwrap(),
                         );
@@ -541,4 +542,61 @@ pub fn encoder_main(vpaths: Vec<&str>, opath: &str, jpath: &str) {
     eprintln!(
         "[echtvar] wrote {n_vars} total variants and {n_long_vars} long variants ({pct:.2}%)"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use echtvar_lib::echtvar::EchtVars;
+
+    // A long string followed by an integer field with many values: read through a single
+    // buffer, rust-htslib writes the integers past the end of the allocation.
+    #[test]
+    fn test_long_string_then_multi_value_integer() {
+        let dir = std::env::temp_dir().join(format!("echtvar-encode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let vcf = dir.join("in.vcf");
+        let json = dir.join("conf.json");
+        let out = dir.join("out.echtvar");
+
+        let n = 100;
+        let string_val = |i: usize| format!("s{}{}", i % 7, "x".repeat(200));
+        let mut text = String::from(
+            "##fileformat=VCFv4.2\n\
+             ##INFO=<ID=val,Number=1,Type=String,Description=\"string\">\n\
+             ##INFO=<ID=num,Number=.,Type=Integer,Description=\"integers\">\n\
+             ##contig=<ID=chr1,length=248956422>\n\
+             #CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n",
+        );
+        for i in 0..n {
+            let nums: Vec<String> = (i..i + 60).map(|v| v.to_string()).collect();
+            text.push_str(&format!(
+                "chr1\t{}\t.\tA\tC\t1\tPASS\tval={};num={}\n",
+                1000 + i,
+                string_val(i),
+                nums.join(",")
+            ));
+        }
+        std::fs::write(&vcf, text).unwrap();
+        std::fs::write(
+            &json,
+            r#"[{"field": "val", "alias": "string_val"}, {"field": "num", "alias": "anno_num"}]"#,
+        )
+        .unwrap();
+
+        encoder_main(
+            vec![vcf.to_str().unwrap()],
+            out.to_str().unwrap(),
+            json.to_str().unwrap(),
+        );
+
+        let mut e = EchtVars::open(out.to_str().unwrap());
+        e.set_position(0, "chr1".to_string(), 1000).unwrap();
+        assert_eq!(e.values[0].len(), n);
+        for i in 0..n {
+            assert_eq!(e.strings[0][e.values[0][i] as usize], string_val(i));
+            assert_eq!(e.values[1][i], i as u32);
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
